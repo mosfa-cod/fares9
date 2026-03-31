@@ -1,0 +1,206 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>أكاديمية مستر سبارك v11.0 🎓</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Cairo', sans-serif; background: #f0f7ff; color: #1e293b; min-height: 100vh; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.4); border-radius: 2rem; box-shadow: 0 10px 40px rgba(0,0,0,0.04); }
+        
+        /* جعل الأزرار مرنة وسهلة اللمس */
+        .kid-card { cursor: pointer; transition: 0.3s; border: 3px solid transparent; border-radius: 1.5rem; }
+        .kid-card.selected { border-color: #8b5cf6; background: rgba(139, 92, 246, 0.1); transform: scale(1.02); }
+        
+        /* تحسينات الشاشات الصغيرة جداً */
+        @media (max-width: 640px) {
+            h1 { font-size: 3rem !important; }
+            .btn-action { padding: 8px 12px !important; font-size: 0.8rem !important; }
+            .text-5xl { font-size: 3rem !important; }
+        }
+
+        .level-btn.active { background: #8b5cf6 !important; color: white !important; box-shadow: 0 4px 15px rgba(139, 92, 246, 0.3); }
+        
+        /* زر ملء الشاشة العائم */
+        .fullscreen-btn { position: fixed; top: 1rem; right: 1rem; z-index: 1000; background: #8b5cf6; color: white; width: 50px; height: 50px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; cursor: pointer; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body class="p-4 md:p-10">
+
+    <div class="fullscreen-btn" onclick="toggleFullScreen()" title="ملء الشاشة">⭐</div>
+
+    <div id="library-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); z-index:2000; align-items:center; justify-content:center; padding:1rem;">
+        <div class="glass max-w-2xl w-full p-6 md:p-10 relative max-h-[90vh] overflow-y-auto">
+            <button onclick="toggleLibrary()" class="absolute top-4 left-4 text-3xl">✕</button>
+            <h2 class="text-3xl font-black text-purple-600 mb-6 flex items-center gap-2">📚 صندوق كنوزي</h2>
+            <div id="saved-stories-list" class="space-y-4"></div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto space-y-10">
+        <header class="flex flex-col lg:flex-row justify-between items-center gap-6">
+            <div class="text-center lg:text-right">
+                <h1 class="text-6xl md:text-7xl font-black text-purple-600 italic leading-tight">Mr. Spark</h1>
+                <p class="text-slate-500 font-bold tracking-widest text-lg">PROFESSOR EDITION v11.0</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-3">
+                <button onclick="toggleLibrary()" class="bg-amber-400 text-white px-6 py-3 rounded-2xl font-black shadow-lg hover:scale-105 transition-all">📂 المكتبة المحفوظة</button>
+                <button onclick="refreshWords()" class="bg-emerald-500 text-white px-6 py-3 rounded-2xl font-black shadow-lg hover:scale-105 transition-all">🔄 تغيير الكلمات</button>
+            </div>
+        </header>
+
+        <div class="flex justify-center gap-3 md:gap-6">
+            <button onclick="setLevel(1)" id="l1" class="level-btn active glass px-6 md:px-10 py-3 font-black text-xl">🐣 1</button>
+            <button onclick="setLevel(2)" id="l2" class="level-btn glass px-6 md:px-10 py-3 font-black text-xl">🚀 2</button>
+            <button onclick="setLevel(3)" id="l3" class="level-btn glass px-6 md:px-10 py-3 font-black text-xl">✨ 3</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2 space-y-6">
+                <div id="words-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
+                <button id="magic-btn" onclick="handleLogic()" disabled class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-8 rounded-[3rem] text-4xl font-black shadow-2xl opacity-50 cursor-not-allowed transition-all active:scale-95">اصنع السحر! 🪄</button>
+            </div>
+
+            <div id="result-box" class="hidden glass p-8 md:p-12 text-center space-y-8 bg-white/90 border-4 border-purple-100 relative">
+                <div id="res-emoji" class="text-9xl mb-2"></div>
+                <h2 id="res-title" class="text-4xl font-black text-purple-700 underline decoration-wavy decoration-amber-400 italic"></h2>
+                
+                <div class="space-y-6">
+                    <div class="p-8 bg-slate-900 text-slate-100 rounded-[3rem] text-left border-l-[12px] border-purple-500" dir="ltr">
+                        <p id="res-en" class="text-2xl md:text-3xl leading-relaxed italic font-serif"></p>
+                        <button onclick="speak('en')" class="mt-6 w-full bg-purple-500 hover:bg-purple-400 py-4 rounded-2xl font-black flex items-center justify-center gap-2 transition-all">🔊 Listen (صوت البنت)</button>
+                    </div>
+
+                    <div class="p-8 bg-indigo-50 text-indigo-950 rounded-[3rem] text-right border-r-[12px] border-amber-400">
+                        <p id="res-ar" class="text-2xl font-bold leading-relaxed"></p>
+                        <button onclick="speak('ar')" class="mt-6 w-full bg-white hover:bg-slate-100 py-4 rounded-2xl font-black flex items-center justify-center gap-2 text-indigo-900 border-2 border-indigo-100 transition-all">🔊 استمع للترجمة</button>
+                    </div>
+                </div>
+
+                <div class="flex flex-col sm:flex-row justify-center gap-4 pt-6">
+                    <button onclick="saveCurrentStory()" class="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-black shadow-lg hover:scale-105 transition-all">💾 حفظ في الصندوق</button>
+                    <button onclick="exportToPDF()" class="bg-rose-500 text-white px-8 py-4 rounded-2xl font-black shadow-lg hover:scale-105 transition-all">📄 تحميل ملف PDF</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const libraryData = {
+            1: { "Dragon": { t: "The Big Dragon", en: "A green Dragon lives in a Castle.", ar: "تنين أخضر يعيش في قلعة." } },
+            2: { "Dragon": { t: "The Hungry Dragon", en: "The Dragon is hungry. He eats Pizza in the Forest.", ar: "التنين جائع. هو يأكل بيتزا في الغابة." } },
+            3: { "Dragon": { t: "The Magic Secret", en: "Once upon a time, a friendly Dragon found a magic Gift. He shared it with his friends in the Castle. They were happy!", ar: "وجد تنين طيب هدية سحرية. شاركها مع أصدقائه في القلعة. كانوا سعيدين!" } }
+        };
+
+        const wordPool = {
+            s1: [{e:'🐲', l:'Dragon'}, {e:'🤖', l:'Robot'}, {e:'🦁', l:'Lion'}],
+            s2: [{e:'🏰', l:'Castle'}, {e:'🌑', l:'Moon'}, {e:'🌳', l:'Forest'}],
+            s3: [{e:'🍦', l:'Ice Cream'}, {e:'🎁', l:'Gift'}, {e:'🍕', l:'Pizza'}]
+        };
+
+        let currentLevel = 1, selections = {s1:null, s2:null, s3:null}, savedStories = JSON.parse(localStorage.getItem('spark_lib_v11')) || [];
+
+        function setLevel(l) {
+            currentLevel = l;
+            document.querySelectorAll('.level-btn').forEach(b => b.classList.remove('active'));
+            document.getElementById('l'+l).classList.add('active');
+            refreshWords();
+            document.getElementById('result-box').classList.add('hidden');
+        }
+
+        function refreshWords() {
+            const grid = document.getElementById('words-grid'); grid.innerHTML = '';
+            ['s1','s2','s3'].forEach(s => {
+                let html = `<div class="glass p-4 space-y-4">`;
+                wordPool[s].sort(() => Math.random() - 0.5).slice(0, 3).forEach(item => {
+                    html += `<div onclick="selectWord('${s}','${item.e}','${item.l}')" class="kid-card glass p-4 flex flex-col items-center">
+                        <span class="text-5xl">${item.e}</span><span class="font-black text-[10px] uppercase mt-2">${item.l}</span></div>`;
+                });
+                grid.innerHTML += html + '</div>';
+            });
+            selections = {s1:null, s2:null, s3:null};
+            document.getElementById('magic-btn').disabled = true;
+        }
+
+        function selectWord(slot, emoji, label) {
+            selections[slot] = {emoji, label};
+            event.currentTarget.parentElement.querySelectorAll('.kid-card').forEach(c => c.classList.remove('selected'));
+            event.currentTarget.classList.add('selected');
+            if(selections.s1 && selections.s2 && selections.s3) {
+                const btn = document.getElementById('magic-btn');
+                btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            }
+        }
+
+        function handleLogic() {
+            const box = document.getElementById('result-box'); box.classList.remove('hidden'); box.scrollIntoView({behavior:'smooth'});
+            const data = libraryData[currentLevel][selections.s1.label] || libraryData[currentLevel]["Dragon"];
+            document.getElementById('res-title').innerText = data.t;
+            document.getElementById('res-en').innerText = data.en;
+            document.getElementById('res-ar').innerText = data.ar;
+            document.getElementById('res-emoji').innerText = selections.s1.emoji;
+            confetti({ particleCount: 150, spread: 70, origin: { y: 0.6 } });
+        }
+
+        function speak(lang) {
+            window.speechSynthesis.cancel();
+            const txt = lang === 'en' ? document.getElementById('res-en').innerText : document.getElementById('res-ar').innerText;
+            const ut = new SpeechSynthesisUtterance(txt);
+            if(lang === 'en') {
+                const voices = window.speechSynthesis.getVoices();
+                ut.voice = voices.find(v => v.lang.includes('en') && v.name.includes('Female')) || voices[0];
+                ut.rate = 0.75;
+            } else { ut.lang = 'ar-SA'; ut.rate = 0.85; }
+            window.speechSynthesis.speak(ut);
+        }
+
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen();
+            } else {
+                if (document.exitFullscreen) document.exitFullscreen();
+            }
+        }
+
+        function saveCurrentStory() {
+            const s = { t: document.getElementById('res-title').innerText, en: document.getElementById('res-en').innerText, emoji: document.getElementById('res-emoji').innerText };
+            savedStories.unshift(s); localStorage.setItem('spark_lib_v11', JSON.stringify(savedStories));
+            alert("تم الحفظ في المكتبة! 🌟");
+        }
+
+        function toggleLibrary() {
+            const m = document.getElementById('library-modal');
+            m.style.display = m.style.display === 'flex' ? 'none' : 'flex';
+            if(m.style.display === 'flex') {
+                const list = document.getElementById('saved-stories-list');
+                list.innerHTML = savedStories.map(s => `<div class="p-4 bg-purple-50 rounded-2xl flex justify-between items-center border border-purple-100">
+                    <span class="text-2xl">${s.emoji}</span> <b>${s.t}</b>
+                    <button onclick="speakSaved('${s.en}')" class="bg-purple-500 text-white p-2 rounded-lg">🔊</button>
+                </div>`).join('') || "المكتبة فارغة حالياً..";
+            }
+        }
+
+        function speakSaved(txt) {
+            window.speechSynthesis.cancel();
+            const ut = new SpeechSynthesisUtterance(txt); ut.rate = 0.75;
+            window.speechSynthesis.speak(ut);
+        }
+
+        function exportToPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text(document.getElementById('res-title').innerText, 20, 20);
+            doc.text(document.getElementById('res-en').innerText, 20, 40, { maxWidth: 160 });
+            doc.save('Mr-Spark-Story.pdf');
+        }
+
+        window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices();
+        window.onload = () => setLevel(1);
+    </script>
+</body>
+</html>
